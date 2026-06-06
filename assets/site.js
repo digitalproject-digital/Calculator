@@ -141,8 +141,9 @@
 
   function fmt(n, p) {
     if (p === undefined) p = 2;
-    if (!isFinite(n)) return '—';
-    return Number(n).toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: p });
+    var value = Number(n);
+    if (!isFinite(value)) return '—';
+    return value.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: p });
   }
 
   function fmtDate(d) {
@@ -180,7 +181,19 @@
   }
 
   function copyText(text) {
-    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text);
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).catch(function () {});
+      return;
+    }
+    var ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.top = '-9999px';
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand('copy'); } catch (e) {}
+    document.body.removeChild(ta);
   }
 
   function exportTableCSV(table, filename) {
@@ -269,6 +282,42 @@
       sum += cur < next ? -cur : cur;
     }
     return sum;
+  }
+
+  function normalizeFamily(engine, slug, path) {
+    var e = String(engine || '').toLowerCase();
+    if (/^(emi|loan|mortgage|sip|fd|rd|simpleinterest|compoundinterest|gst|tds|tax|roi|cagr|break-even|profit-margin|markup|discount|income-tax|hra|gratuity|pf-calculator|net-worth|budget|stock-returns|dividend-yield|p-e-ratio|gold|currency-converter|savings-goal|compound-interest|simple-interest|loan-calculator|fd-calculator|nps-calculator|mutual-fund-returns|ppf-calculator|nsc-calculator|rd-calculator|emi-calculator|sip-calculator)$/i.test(e)) return 'finance';
+    if (/^(bmi|bmr|tdee|body-fat|ideal-weight|calorie|macro|water-intake|heart-rate-zones|pace|steps-to-km|waist-to-hip-ratio|waist-to-height|due-date|ovulation|conception|fertility|sleep|alcohol-units|smoking-cost|body-surface-area|creatinine-clearance|egfr|blood-volume|pediatric-dose)$/i.test(e)) return 'health';
+    if (/^(percentage|fraction|lcm-gcd|prime-factorization|square-root|cube-root|power|logarithm|scientific-notation|average|median-mode|standard-deviation|variance|quadratic|linear-equation|determinant|factorial|combinations-permutations|fibonacci|number-base|roman|ratio|proportion|modulo|rounding|significant-figures|absolute-value|floor-ceiling)$/i.test(e)) return 'math';
+    if (/^(area-of-circle|area-of-rectangle|area-of-triangle|area-of-trapezoid|area-of-parallelogram|area-of-ellipse|volume-of-cube|volume-of-sphere|volume-of-cylinder|volume-of-cone|volume-of-pyramid|surface-area|diagonal|pythagorean|distance-formula|slope|midpoint|angle-calculator|arc-length|sector-area|polygon-area)$/i.test(e)) return 'geometry';
+    if (/^(velocity-calculator|acceleration|force|kinetic-energy|potential-energy|power-calculator|momentum|pressure|density|ohm-s-law|resistance|capacitance|frequency|wavelength|speed-of-sound|projectile-motion|gravitational-force|torque|work-calculator|efficiency|heat-transfer|thermal-expansion|buoyancy|refraction|doppler-effect)$/i.test(e)) return 'physics';
+    if (/^(molecular-weight|molarity|molality|dilution|ph-calculator|poh-calculator|ideal-gas-law|boyle-s-law|charles-s-law|half-life|reaction-yield|buffer-ph|normality|osmolarity)$/i.test(e)) return 'chemistry';
+    if (/^(concrete|brick|paint|flooring|tile|roof-area|staircase|beam-load|column-load|footing-size|retaining-wall|plaster|sand-cement|steel-weight|pipe-weight|earthwork|water-tank-volume|drainage|electrical-load|cable-size|lighting|ac-tonnage)$/i.test(e)) return 'construction';
+    if (/^(length-converter|weight-converter|temperature-converter|volume-converter|area-converter|speed-converter|pressure-converter|energy-converter|power-converter|force-converter|torque-converter|time-converter|frequency-converter|data-storage-converter|angle-converter|fuel-efficiency|luminance|density-converter|flow-rate)$/i.test(e)) return 'converter';
+    if (/^(age-calculator|days-between|date-difference|add-subtract-days|weekday-finder|week-number|leap-year|time-zone-converter|work-hours|overtime|retirement-date|unix-timestamp|julian-date)$/i.test(e)) return 'date';
+    if (/^(fuel-cost|mileage|tire-size|speed-calculator|engine-horsepower|oil-change-interval|stopping-distance|towing-capacity|depreciation|parking-cost|ev-range|gear-ratio)$/i.test(e)) return 'automotive';
+    if (/^(gpa|grade|cgpa|marks-required|study-hours|exam-score|scholarship|student-loan|attendance)$/i.test(e)) return 'education';
+    if (/^(recipe-converter|cooking-measurement|macros-tracker|baking-ratio|yeast-calculator|coffee-ratio|tea-strength|sugar-substitute|alcohol-content-abv|food-expiry-estimator)$/i.test(e)) return 'food';
+    return '';
+  }
+
+  function detectCalculatorType(slug, path) {
+    var s = String(slug || '').toLowerCase();
+    var p = String(path || '').toLowerCase();
+    var text = s + ' ' + p;
+    if (/emi|loan|mortgage|sip|fd|rd|ppf|nsc|pf|hra|gratuity|tax|gst|roi|cagr|break-even|profit|markup|discount|gold|currency|salary|budget|stock|dividend|net-worth|salary|retirement|inflation|income-tax/.test(text)) return 'finance';
+    if (/bmi|bmr|tdee|calorie|body-fat|ideal-weight|water|heart-rate|pace|steps|waist|due-date|ovulation|sleep|alcohol|smoking|creatinine|egfr|blood-volume|pediatric|fertility/.test(text)) return 'health';
+    if (/percentage|fraction|lcm|gcd|prime|square-root|cube-root|power|logarithm|scientific|average|median|variance|quadratic|linear|determinant|factorial|combination|permutation|fibonacci|roman|ratio|proportion|modulo|rounding|significant|absolute|floor|ceiling|standard-deviation/.test(text)) return 'math';
+    if (/area-of|volume-of|surface-area|perimeter|diagonal|pythagorean|distance-formula|slope|midpoint|angle|arc-length|sector-area|polygon|circumference|hypotenuse/.test(text)) return 'geometry';
+    if (/velocity|acceleration|force|kinetic|potential|power|momentum|pressure|density|ohm|capacitance|frequency|wavelength|sound|projectile|gravity|torque|work|efficiency|heat|thermal|buoyancy|refraction|doppler/.test(text)) return 'physics';
+    if (/molecular|molar|dilution|ph|poh|gas-law|half-life|reaction|buffer|normality|osmolarity|titration/.test(text)) return 'chemistry';
+    if (/concrete|brick|paint|flooring|tile|roof|stair|beam|column|footing|plaster|cement|steel|pipe|earthwork|tank|drainage|electrical|cable|lighting|ac-tonnage/.test(text)) return 'construction';
+    if (/converter|fuel-efficiency|density|flow-rate|luminance|temperature|length|weight|area|volume|speed|pressure|energy|power|force|torque|time|frequency|data-storage|angle/.test(text)) return 'converter';
+    if (/age|days-between|date|weekday|week-number|leap|timezone|work-hours|retirement-date|unix|julian/.test(text)) return 'date';
+    if (/fuel-cost|mileage|tire|speed|engine|oil|stopping|towing|depreciation|parking|ev-range|gear/.test(text)) return 'automotive';
+    if (/gpa|grade|cgpa|marks|study|exam|scholarship|student|attendance/.test(text)) return 'education';
+    if (/recipe|cooking|macro|baking|yeast|coffee|tea|sugar|alcohol|expiry/.test(text)) return 'food';
+    return 'generic';
   }
 
   function inferFamily(slug, path) {
@@ -865,7 +914,7 @@
   }
 
   function calculate(engine, slug, path, data) {
-    var family = engine || inferFamily(slug, path);
+    var family = normalizeFamily(engine, slug, path) || inferFamily(slug, path);
     if (family === 'finance') return calcFinance(slug, data);
     if (family === 'health') return calcHealth(slug, data);
     if (family === 'math') return calcMath(slug, data);
@@ -879,6 +928,32 @@
     if (family === 'education') return calcEducation(slug, data);
     if (family === 'food') return calcFood(slug, data);
     return calcGeneric(data);
+  }
+
+  function validateForm(form) {
+    var errors = [];
+    qsa('input[type="number"]', form).forEach(function (input) {
+      var value = input.value.trim();
+      if (!value) return;
+      var num = Number(value);
+      if (!isFinite(num)) {
+        errors.push((input.name || 'Input') + ' must be a valid number.');
+        input.setAttribute('aria-invalid', 'true');
+        return;
+      }
+      var min = input.getAttribute('min');
+      var max = input.getAttribute('max');
+      if (min !== null && num < Number(min)) errors.push((input.name || 'Input') + ' must be at least ' + min + '.');
+      if (max !== null && num > Number(max)) errors.push((input.name || 'Input') + ' must be at most ' + max + '.');
+      input.setAttribute('aria-invalid', 'false');
+    });
+    qsa('input[type="date"]', form).forEach(function (input) {
+      if (input.value && Number.isNaN(new Date(input.value).getTime())) {
+        errors.push((input.name || 'Date') + ' must be a valid date.');
+        input.setAttribute('aria-invalid', 'true');
+      } else input.setAttribute('aria-invalid', 'false');
+    });
+    return errors;
   }
 
   function fillSample(slug, form) {
@@ -914,8 +989,9 @@
   }
 
   qsa('.calc-layout').forEach(function (layout) {
-    var engine = layout.getAttribute('data-engine') || '';
+    var engine = (layout.getAttribute('data-engine') || '').trim() || 'auto';
     var slug = layout.getAttribute('data-page-slug') || location.pathname.split('/').filter(Boolean).pop() || '';
+    if (engine === 'auto') engine = detectCalculatorType(slug, location.pathname);
     var form = qs('.calc-form', layout);
     var primary = qs('[data-result-primary]', layout);
     var sub = qs('[data-result-sub]', layout);
@@ -923,14 +999,24 @@
     var chart = qs('[data-chart-area]', layout);
 
     function run() {
+      var errors = validateForm(form);
+      if (errors.length) {
+        primary.textContent = 'Validation error';
+        sub.textContent = errors[0];
+        setTable(table, [['Input', 'Please correct the highlighted fields']]);
+        chart.textContent = 'Enter valid values to see chart output.';
+        return;
+      }
       var data = readForm(form);
       var out = calculate(engine, slug, location.pathname, data);
-      primary.textContent = out.primary;
-      sub.textContent = out.sub;
+      primary.textContent = out.primary || 'Calculation complete';
+      sub.textContent = out.sub || 'Result generated successfully.';
       setTable(table, out.rows.map(function (row) { return [row[0], typeof row[1] === 'number' ? fmt(row[1]) : row[1]]; }));
       drawBars(chart, out.rows.map(function (row) { return [row[0], Number(row[1])]; }));
       localStorage.setItem('cv_calc_' + slug, JSON.stringify({ data: data, out: out }));
     }
+
+    layout.setAttribute('aria-live', 'polite');
 
     var btnCalculate = qs('[data-action="calculate"]', layout);
     if (btnCalculate) btnCalculate.addEventListener('click', run);
@@ -976,4 +1062,51 @@
     });
     if (params.toString()) run();
   });
+
+  function inferPageType() {
+    var path = location.pathname.toLowerCase();
+    if (/finance|money|loan|emi|investment|tax/.test(path)) return 'Finance';
+    if (/health|medical|fitness|diet|body/.test(path)) return 'Health';
+    if (/math|geometry|algebra|number|equation/.test(path)) return 'Math';
+    if (/science|physics|chemistry|biology/.test(path)) return 'Science';
+    return 'Calculator';
+  }
+
+  function injectSchema() {
+    if (document.getElementById('site-schema')) return;
+    var siteName = document.querySelector('meta[property="og:site_name"]') || document.querySelector('meta[name="application-name"]');
+    var description = document.querySelector('meta[name="description"]');
+    var schema = [
+      {
+        '@context': 'https://schema.org',
+        '@type': 'WebSite',
+        name: document.title || 'Calculator Hub',
+        url: location.origin + location.pathname,
+        description: description ? description.getAttribute('content') : '',
+        inLanguage: 'en',
+        potentialAction: {
+          '@type': 'SearchAction',
+          target: location.origin + '/?q={search_term_string}',
+          'query-input': 'required name=search_term_string'
+        }
+      },
+      {
+        '@context': 'https://schema.org',
+        '@type': 'WebPage',
+        name: document.title || 'Calculator Hub',
+        description: description ? description.getAttribute('content') : '',
+        inLanguage: 'en',
+        isPartOf: { '@id': location.origin + '/#website' },
+        about: { '@type': 'Thing', name: inferPageType() }
+      }
+    ];
+
+    var script = document.createElement('script');
+    script.id = 'site-schema';
+    script.type = 'application/ld+json';
+    script.textContent = JSON.stringify(schema);
+    document.head.appendChild(script);
+  }
+
+  injectSchema();
 })();
